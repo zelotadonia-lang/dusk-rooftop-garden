@@ -14,9 +14,9 @@ export const COMPOST_COST = 3;
 export const COMPOST_FERTILITY = 40;
 export const PLANT_FERTILITY_COST = 5;
 
-/** A fresh bed: empty, half-wet, full of life in the soil. */
+/** A fresh bed: empty, half-wet, full of life in the soil, slug-free. */
 export function emptyBed() {
-  return { crop: null, moisture: 50, fertility: 100 };
+  return { crop: null, moisture: 50, fertility: 100, pest: false };
 }
 
 /** Pour the can on one bed. Returns false when the bed is already soaked. */
@@ -73,6 +73,7 @@ export function overnightBed(bed, growthRate) {
 /** A bed too poor to plant in warns the player before the seed is wasted. */
 export function bedWarning(bed) {
   if (!bed) return '';
+  if (bed.pest) return 'A slug is eating this crop — shoo it (X).';
   if (bed.fertility < 20) return 'Soil is spent — compost this bed.';
   if (bed.moisture < MOISTURE_NEEDED_TO_GROW) return 'Soil is dry — water this bed.';
   return '';

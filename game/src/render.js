@@ -8,6 +8,8 @@ import { CROPS, CROP_ORDER, stageOf, stageName, seedLine, isRipe } from './crops
 import { calendarRows, seasonNote, seasonDay, daysLeftInSeason } from './seasons.js';
 import { bedWarning, COMPOST_COST } from './watering.js';
 import { basketTotal, seedTotal } from './inventory.js';
+import { orderLine } from './orders.js';
+import { weatherNote } from './pests.js';
 
 export const VIEW_W = 1280;
 export const VIEW_H = 720;
@@ -40,7 +42,7 @@ export function bedRects() {
   const x0 = 24;
   const y0 = 88;
   const w = 248;
-  const h = 262;
+  const h = 236;
   const gapX = 16;
   const gapY = 16;
   for (let row = 0; row < 2; row++) {
@@ -52,6 +54,15 @@ export function bedRects() {
         h,
       });
     }
+  }
+  return rects;
+}
+
+/** Night Market order cards, in the strip the shorter beds freed up. */
+export function orderRects() {
+  const rects = [];
+  for (let i = 0; i < 3; i++) {
+    rects.push({ x: 24 + i * (248 + 16), y: 596, w: 248, h: 52 });
   }
   return rects;
 }
@@ -130,15 +141,15 @@ function drawSky(ctx, time) {
   }
 }
 
-/** Top bar: title, day and season, and the coin purse. */
+/** Top bar: title, day and season, today's weather, and the coin purse. */
 function drawTopBar(ctx, state) {
   ctx.fillStyle = 'rgba(20,16,12,0.55)';
   ctx.fillRect(0, 0, VIEW_W, 64);
   text(ctx, 'Rooftop Harvest at Dusk', 24, 42, `700 30px ${SERIF}`, COLORS.cream);
   const season = state.season;
-  text(ctx, `Day ${state.day} · ${season} ${seasonDay(state.day)}/7`, 640, 40, `600 20px ${SANS}`, COLORS.amberSoft, 'center');
-  text(ctx, `${state.inv.coins} coins`, 1256, 40, `700 22px ${SANS}`, COLORS.amber, 'right');
-  text(ctx, 'the rooftop garden above the night market', 24, 58, `13px ${SANS}`, COLORS.creamDim);
+  text(ctx, `Day ${state.day} · ${season} ${seasonDay(state.day)}/7 · ${state.weather}`, 640, 40, `600 20px ${SANS}`, COLORS.amberSoft, 'center');
+  text(ctx, `${state.inv.coins} / ${state.target.coins} coins`, 1256, 40, `700 22px ${SANS}`, COLORS.amber, 'right');
+  text(ctx, `the rooftop garden above the night market — ${state.target.coins} coins by Day ${state.target.days} pays the season's rent`, 24, 58, `13px ${SANS}`, COLORS.creamDim);
 }
 
 /** One plant, drawn at its growth stage, swaying gently with the time. */
@@ -231,6 +242,31 @@ function drawBed(ctx, bed, rect, index, state) {
   } else {
     text(ctx, 'Empty — pick a seed below', rect.x + rect.w / 2, rect.y + 150, `italic 15px ${SERIF}`, COLORS.creamDim, 'center');
   }
+  if (bed.pest) {
+    // A slug on the soil: a pale body, a terracotta shell, two eye stalks.
+    const sx = rect.x + rect.w - 42;
+    const sy = rect.y + 74;
+    ctx.fillStyle = '#c9b18a';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 16, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#b4552d';
+    ctx.beginPath();
+    ctx.arc(sx - 2, sy - 6, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7a3a20';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(sx - 2, sy - 6, 4.5, 0, Math.PI * 1.5);
+    ctx.stroke();
+    ctx.strokeStyle = '#c9b18a';
+    ctx.beginPath();
+    ctx.moveTo(sx + 12, sy - 2);
+    ctx.lineTo(sx + 15, sy - 9);
+    ctx.moveTo(sx + 8, sy - 3);
+    ctx.lineTo(sx + 10, sy - 10);
+    ctx.stroke();
+  }
   // Water & Soil Ledger, per bed: two thin bars under the soil.
   const barY = rect.y + rect.h - 44;
   text(ctx, 'Water', rect.x + 16, barY + 11, `12px ${SANS}`, COLORS.creamDim);
@@ -318,6 +354,40 @@ function drawLedger(ctx, state) {
   text(ctx, 'Dry beds stall growth. Water before the day ends.', x + 16, y + 148, `13px ${SANS}`, COLORS.creamDim);
 }
 
+/** Tonight's Orders: the stall crowd's asks, with what the basket holds. */
+function drawOrders(ctx, state) {
+  text(ctx, "Tonight's Orders", 24, 590, `700 13px ${SANS}`, COLORS.cream);
+  text(ctx, weatherNote(state.weather), 800, 590, `12px ${SANS}`, COLORS.creamDim, 'right');
+  const rects = orderRects();
+  for (let i = 0; i < 3; i++) {
+    const rect = rects[i];
+    const order = state.orders[i];
+    if (!order) {
+      ctx.fillStyle = '#1d2f26';
+      roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 8);
+      ctx.fill();
+      text(ctx, 'No order — the market sleeps', rect.x + rect.w / 2, rect.y + 32, `italic 13px ${SERIF}`, COLORS.creamDim, 'center');
+      continue;
+    }
+    ctx.fillStyle = order.filled ? '#4a3a1a' : COLORS.panel;
+    roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 8);
+    ctx.fill();
+    ctx.strokeStyle = order.filled ? COLORS.amber : COLORS.panelEdge;
+    ctx.lineWidth = order.filled ? 2 : 1;
+    ctx.stroke();
+    const have = state.inv.basket[order.crop] || 0;
+    if (order.filled) {
+      text(ctx, order.customer, rect.x + 12, rect.y + 20, `700 13px ${SANS}`, COLORS.cream);
+      text(ctx, 'Paid ✓', rect.x + rect.w - 12, rect.y + 20, `700 12px ${SANS}`, COLORS.amber, 'right');
+      text(ctx, `Paid ${order.reward} coins for ${order.count} ${CROPS[order.crop].name}`, rect.x + 12, rect.y + 40, `12px ${SANS}`, COLORS.amberSoft);
+    } else {
+      text(ctx, order.customer, rect.x + 12, rect.y + 20, `700 13px ${SANS}`, COLORS.cream);
+      text(ctx, `have ${have}/${order.count}`, rect.x + rect.w - 12, rect.y + 20, `12px ${SANS}`, have >= order.count ? COLORS.amber : COLORS.creamDim, 'right');
+      text(ctx, orderLine(order), rect.x + 12, rect.y + 40, `12px ${SANS}`, COLORS.creamDim);
+    }
+  }
+}
+
 /** The watering can, drawn at the pointer when the water tool is in hand. */
 function drawWateringCan(ctx, px, py) {
   ctx.save();
@@ -348,13 +418,14 @@ function drawWateringCan(ctx, px, py) {
   ctx.restore();
 }
 
-/** Tool row, seed picker hint, message line and the End Day button. */
+/** Tool row, seed picker hint, and the End Day button. */
 function drawToolbar(ctx, state) {
   const tools = [
     ['plant', 'Plant (1–5)'],
     ['water', 'Water (W)'],
     ['compost', 'Compost (C)'],
     ['harvest', 'Harvest (H)'],
+    ['shoo', 'Shoo (X)'],
   ];
   let bx = TOOLBAR.x;
   for (const [mode, label] of tools) {
@@ -369,7 +440,6 @@ function drawToolbar(ctx, state) {
     text(ctx, label, bx + w / 2, TOOLBAR.y + 30, `700 14px ${SANS}`, active ? COLORS.ink : COLORS.cream, 'center');
     bx += w + 10;
   }
-  text(ctx, state.message, TOOLBAR.x, TOOLBAR.y - 8, `italic 15px ${SERIF}`, COLORS.amberSoft);
   // End Day button.
   ctx.fillStyle = COLORS.terracotta;
   roundRect(ctx, END_DAY_BTN.x, END_DAY_BTN.y, END_DAY_BTN.w, END_DAY_BTN.h, 8);
@@ -394,35 +464,61 @@ function drawTitle(ctx, state) {
   ctx.fillStyle = 'rgba(20,16,12,0.86)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   text(ctx, 'Rooftop Harvest at Dusk', VIEW_W / 2, 150, `700 54px ${SERIF}`, COLORS.cream, 'center');
-  text(ctx, 'a rooftop garden above the night market, played one day at a time', VIEW_W / 2, 192, `italic 20px ${SERIF}`, COLORS.amberSoft, 'center');
+  text(ctx, 'a rooftop garden above the night market, played one day at a time — 28 days to 600 coins, the season\'s rent', VIEW_W / 2, 192, `italic 20px ${SERIF}`, COLORS.amberSoft, 'center');
   const lines = [
     'Water & Soil Ledger — water and soil carry between days; dry beds stall growth.',
     'Season Calendar — strawberry pays in Spring, tomato in Summer, pumpkin doubles in Autumn.',
     'Lettuce 2 days · Strawberry 3 · Tomato 4 · Chili 5 · Pumpkin 6 — plant now or wait for the season.',
+    'Night Market Orders — Mak Ijah and the stall crowd pay extra for baskets, by a deadline.',
+    'Weather & Slugs — rain waters free and brings slugs; wind dries beds fast; shoo them with X.',
   ];
   lines.forEach((line, i) => {
     text(ctx, line, VIEW_W / 2, 268 + i * 34, `17px ${SANS}`, COLORS.cream, 'center');
   });
-  text(ctx, 'Click a bed to plant · W to water · Space to end the day', VIEW_W / 2, 396, `700 18px ${SANS}`, COLORS.amber, 'center');
-  text(ctx, 'Click anywhere to begin', VIEW_W / 2, 452, `italic 18px ${SERIF}`, COLORS.creamDim, 'center');
+  text(ctx, 'Click a bed to plant · W to water · Space to end the day', VIEW_W / 2, 452, `700 18px ${SANS}`, COLORS.amber, 'center');
+  text(ctx, 'Click anywhere to begin', VIEW_W / 2, 500, `italic 18px ${SERIF}`, COLORS.creamDim, 'center');
 }
 
-/** The whole play screen: sky, top bar, beds, right rail, toolbar. */
+/** The whole play screen: sky, top bar, beds, orders, right rail, toolbar. */
 function drawPlay(ctx, state) {
   drawSky(ctx, state.time);
   drawTopBar(ctx, state);
+  // The message line lives under the top bar now: the orders strip took
+  // its old spot below the beds.
+  text(ctx, state.message, 24, 82, `italic 15px ${SERIF}`, COLORS.amberSoft);
   const rects = bedRects();
   state.beds.forEach((bed, i) => drawBed(ctx, bed, rects[i], i, state));
+  drawOrders(ctx, state);
   drawCalendar(ctx, state);
   drawInventory(ctx, state);
   drawLedger(ctx, state);
   drawToolbar(ctx, state);
-  // Water droplets while watering.
+  // Rain streaks while the sky is wet.
+  if (state.weather === 'Rain') {
+    ctx.strokeStyle = 'rgba(180,210,240,0.45)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 48; i++) {
+      const rx = (i * 173 + state.time * 140) % VIEW_W;
+      const ry = (i * 89 + state.time * 300) % VIEW_H;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 4, ry + 14);
+      ctx.stroke();
+    }
+  }
+  // Water droplets while watering, gold sparks when an order pays.
   for (const drop of state.fx) {
-    ctx.fillStyle = 'rgba(90,167,214,0.9)';
-    ctx.beginPath();
-    ctx.arc(drop.x, drop.y, 3, 0, Math.PI * 2);
-    ctx.fill();
+    if (drop.kind === 'coin') {
+      ctx.fillStyle = `rgba(242,165,65,${drop.life.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(drop.x, drop.y, 3 + drop.life * 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(90,167,214,0.9)';
+      ctx.beginPath();
+      ctx.arc(drop.x, drop.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   if (state.tool === 'water' && state.pointer.inside) {
     drawWateringCan(ctx, state.pointer.x, state.pointer.y);

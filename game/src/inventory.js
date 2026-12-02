@@ -45,6 +45,23 @@ export function sellHarvest(inv, cropKey, season) {
   return payout;
 }
 
+/**
+ * Fill a Night Market order from the harvest basket. The basket keeps
+ * the fruit only when the order cannot be filled; a filled order pays
+ * its reward — the stall price plus the customer's bonus — into the
+ * purse and the season's earnings. Returns the reward, or null when
+ * the basket is short.
+ */
+export function fillOrder(inv, order) {
+  if (!order || order.filled) return null;
+  if (!inv.basket[order.crop] || inv.basket[order.crop] < order.count) return null;
+  inv.basket[order.crop] -= order.count;
+  inv.coins += order.reward;
+  inv.earned += order.reward;
+  order.filled = true;
+  return order.reward;
+}
+
 /** Total seeds in the pouch, for the inventory header. */
 export function seedTotal(inv) {
   return Object.values(inv.seeds).reduce((n, c) => n + c, 0);

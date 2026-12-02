@@ -3,7 +3,7 @@
 // you can touch: beds, seed rows, tool buttons, the End Day button.
 // Keyboard mirrors every tool, so the game plays without a mouse too.
 
-import { bedRects, PANEL, TOOLBAR, END_DAY_BTN } from './render.js';
+import { bedRects, orderRects, PANEL, TOOLBAR, END_DAY_BTN } from './render.js';
 import { CROP_ORDER } from './crops.js';
 
 function inside(px, py, rect) {
@@ -29,9 +29,18 @@ function seedRowAt(px, py) {
   return -1;
 }
 
+/** Which order card, if any, a canvas point falls on. */
+function orderAt(px, py) {
+  const rects = orderRects();
+  for (let i = 0; i < rects.length; i++) {
+    if (inside(px, py, rects[i])) return i;
+  }
+  return -1;
+}
+
 /** Which tool button, if any, a canvas point falls on. */
 function toolAt(px, py) {
-  const modes = ['plant', 'water', 'compost', 'harvest'];
+  const modes = ['plant', 'water', 'compost', 'harvest', 'shoo'];
   let bx = TOOLBAR.x;
   for (const mode of modes) {
     if (inside(px, py, { x: bx, y: TOOLBAR.y, w: 132, h: TOOLBAR.h })) return mode;
@@ -49,6 +58,7 @@ export function useToolOnBed(state, actions, index) {
   if (state.tool === 'water') return actions.waterBed(index);
   if (state.tool === 'compost') return actions.compostBed(index);
   if (state.tool === 'harvest') return actions.harvestBed(index);
+  if (state.tool === 'shoo') return actions.shooBed(index);
   return '';
 }
 
@@ -79,6 +89,12 @@ export function handleClick(state, actions, px, py) {
     actions.endDay();
     return;
   }
+  const order = orderAt(px, py);
+  if (order >= 0) {
+    const msg = actions.fillOrder(order);
+    if (msg) state.message = msg;
+    return;
+  }
   const bed = bedAt(px, py);
   if (bed >= 0) {
     const msg = useToolOnBed(state, actions, bed);
@@ -90,6 +106,7 @@ function toolMessage(tool, state) {
   if (tool === 'plant') return 'Planting — click an empty bed to sow the selected seed.';
   if (tool === 'water') return 'Watering can in hand — click a bed to water it.';
   if (tool === 'compost') return 'Compost in hand — click a bed to feed its soil (3 coins).';
+  if (tool === 'shoo') return 'Shooing — click a bed to chase its slug away.';
   return 'Harvesting — click a ripe crop to pick it.';
 }
 
@@ -116,6 +133,9 @@ export function handleKey(state, actions, key) {
   } else if (lower === 'h') {
     state.tool = 'harvest';
     state.message = toolMessage('harvest', state);
+  } else if (lower === 'x') {
+    state.tool = 'shoo';
+    state.message = toolMessage('shoo', state);
   } else if (key === ' ') {
     actions.endDay();
   }
