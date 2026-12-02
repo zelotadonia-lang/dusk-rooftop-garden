@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rooftop Harvest at Dusk</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #241a33;
+    min-height: 100%;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  #wrap {
+    width: 1280px;
+    max-width: 100vw;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    cursor: crosshair;
+    background: #241a33;
+  }
+  #selftest {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    color: #f7ead2;
+    background: rgba(20, 16, 12, 0.8);
+    font: 12px/1.5 monospace;
+    white-space: pre;
+    padding: 6px 10px;
+    border-radius: 6px;
+  }
+  #selftest:empty {
+    display: none;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720" aria-label="Rooftop Harvest at Dusk — a rooftop gardening game"></canvas>
+</div>
+<div id="selftest"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
